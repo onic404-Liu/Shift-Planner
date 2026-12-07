@@ -81,9 +81,25 @@ const contextOf = (cur: ScheduleView): MoveContext => ({ positions: cur.position
 
 export function moveOnSchedule(db: Db, date: DateStr, shift: string, move: Move): ScheduleView {
   const cur = getSchedule(db, date, shift);
+  // Putting a called-in person on leave cancels their overtime instead of recording a leave for someone who was off anyway.
+  if (move.type === 'leave' && cur.board.ot.includes(move.empId)) {
+    const b = applyMove(cur.board, { type: 'unassign', empId: move.empId }, contextOf(cur));
+    commit(db, cur, { ...b, ot: b.ot.filter((e) => e !== move.empId) }, 'ot-cancel', move);
+    return getSchedule(db, date, shift);
+  }
   const next = applyMove(cur.board, move, contextOf(cur));
   if (next === cur.board) return cur;
   commit(db, cur, next, move.type, move);
+  return getSchedule(db, date, shift);
+}
+
+/** Put a confirmed overtime person on the schedule, in the seat they were called for if it is still free. */
+export function addOvertime(db: Db, date: DateStr, shift: string, empId: string, positionId: string): ScheduleView {
+  const cur = getSchedule(db, date, shift);
+  if (cur.board.ot.includes(empId)) return cur;
+  const next: BoardState = { ...cur.board, assign: { ...cur.board.assign }, ot: [...cur.board.ot, empId] };
+  if (!next.assign[positionId] && !(positionId in next.down)) next.assign[positionId] = empId;
+  commit(db, cur, next, 'overtime', { empId, positionId });
   return getSchedule(db, date, shift);
 }
 

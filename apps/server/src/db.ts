@@ -40,6 +40,14 @@ CREATE TABLE IF NOT EXISTS schedule_ot(
 CREATE TABLE IF NOT EXISTS change_log(
   id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, date TEXT NOT NULL, shift TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL,
   before TEXT /* board JSON before this change, used by undo */, undone INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS ot_invite(
+  id TEXT PRIMARY KEY, date TEXT NOT NULL, shift TEXT NOT NULL, position_id TEXT NOT NULL, title TEXT NOT NULL,
+  status TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, accepted_by TEXT, violations TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE IF NOT EXISTS ot_response(
+  invite_id TEXT NOT NULL REFERENCES ot_invite(id), emp_id TEXT NOT NULL, response TEXT NOT NULL, PRIMARY KEY(invite_id, emp_id));
+/* Messages the mock LINE account delivers. A real LINE adapter would send these instead of storing them. */
+CREATE TABLE IF NOT EXISTS message(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, to_id TEXT NOT NULL, kind TEXT NOT NULL, invite_id TEXT, text TEXT, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS shift_system(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, effective_from TEXT NOT NULL, anchor TEXT NOT NULL, body TEXT NOT NULL);
 `;
@@ -55,7 +63,14 @@ export function openDb(path = ':memory:'): Db {
 export const all = <T>(db: Db, sql: string, ...p: (string | number | null)[]): T[] => db.prepare(sql).all(...p) as T[];
 export const one = <T>(db: Db, sql: string, ...p: (string | number | null)[]): T | undefined => db.prepare(sql).get(...p) as T | undefined;
 
+const depth = new WeakMap<object, number>();
 export function tx<T>(db: Db, fn: () => T): T {
+  // Nested calls join the outer transaction; only the outermost one commits or rolls back.
+  if ((depth.get(db) ?? 0) > 0) return fn();
+  depth.set(db, 1);
+  try { return txOuter(db, fn); } finally { depth.set(db, 0); }
+}
+function txOuter<T>(db: Db, fn: () => T): T {
   db.exec('BEGIN');
   try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
