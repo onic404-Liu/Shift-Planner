@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "dev:server": "npm run dev -w @shift/server"
+    "dev:server": "npm run dev -w @shift/server",
+    "dev:web": "npm run dev -w @shift/web"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
