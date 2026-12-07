@@ -19,14 +19,14 @@ Node 22 以上（使用內建的 `node:sqlite`，正式環境改用 PostgreSQL�
 - `apps/server`：Fastify API + SQLite。HR 介面在 `src/hr/provider.ts`，目前接 `MockHr`。
 - `apps/web`：React + dnd-kit。
 - `docs/prototype.html`：可點擊的介面原型，視覺參考。
-- `e2e/board.e2e.cjs`：瀏覽器端到端腳本（需先啟動前後端，用 Playwright 執行）。
+- `e2e/*.e2e.cjs`：瀏覽器端到端腳本（Playwright）。對展示版建置執行：`npm run build:demo -w @shift/web`，在 `apps/web/dist-demo` 開靜態伺服器，再 `URL=... node e2e/stage4.e2e.cjs`。
 
 ## 進度
 
 1. 資料模型、模擬 HR、HR 同步 ✅
 2. 班制設計引擎（生效日、驗證）✅
 3. 拖拉看板、請假、停機、多日總覽 ✅
-4. 自動排班、法規檢查、模板
+4. 自動排班、法規檢查、模板、復原 ✅
 5. 加班邀請與核准、LINE 模擬
 6. 班表圖片、發布通知、報表
 7. 帳號權限、修改紀錄

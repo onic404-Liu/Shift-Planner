@@ -68,3 +68,10 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px;bord
 @media(max-width:1100px){.wrap{grid-template-columns:minmax(0,1fr)}.side{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
 @media(max-width:800px){.app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}nav{flex-direction:row;overflow-x:auto;padding:8px}nav .brand,nav .me{display:none}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.mbox{background:var(--panel);border-radius:14px;padding:18px;width:min(720px,100%);max-height:90vh;overflow:auto}
+.mbox h3{margin:12px 0 6px}.mt{margin-top:16px}
+select{min-height:36px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:0 10px;font-size:15px}
+.pv td.bad{color:var(--red);font-weight:700}.pv td:last-child{white-space:normal}
+button:disabled{opacity:.45;cursor:not-allowed}
