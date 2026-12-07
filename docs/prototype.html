@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>輪班排班系統原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* VOICE work: a shift supervisor's control desk, dense and calm
+   IDEA the magnetic name board on the factory floor, cards moved between machine slots
+   PICTURE the live board itself: five lines x maker/packer, case packer, leader, mechanics
+   COLOUR steel panel, black ink, white cards, alarm red for gaps; crew colours A blue B green C orange D purple
+   TYPE Inter Tight 600 for headings and figures + Inter / Noto Sans TC for text
+   LAYOUT laptop: black side nav, board centre, people tray right; phone: nav row on top, board then tray */
+:root{color-scheme:light dark;--bg:light-dark(#dfe4e8,#111418);--panel:light-dark(#fff,#1b1f23);--panel2:light-dark(#f1f3f5,#23282d);--ink:light-dark(#101316,#e7eaed);--mute:light-dark(#566069,#9aa4ad);--line:light-dark(#c3cbd2,#363d44);--red:light-dark(#d81f14,#ff5a4e);--green:light-dark(#0f7a45,#3ccf7e);--amber:light-dark(#a35f00,#f0b340);--nav:#101316;--cA:#2563eb;--cB:#16a34a;--cC:#ea580c;--cD:#9333ea}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight","Noto Sans TC",sans-serif;letter-spacing:-.01em;margin:0;line-height:1.1}
+h1{font-size:clamp(22px,2.6vw,30px)}h2{font-size:19px}h3{font-size:15px}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:0 12px;min-height:36px;font-weight:500}
+button:hover{border-color:var(--ink)}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--cA);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.sm{min-height:30px;padding:0 10px;font-size:13px}
+select,input{min-height:36px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:0 10px;font-size:15px}
+.app{display:grid;grid-template-columns:168px minmax(0,1fr);height:100%}
+nav{background:var(--nav);color:#e7eaed;padding:18px 12px;display:flex;flex-direction:column;gap:4px}
+nav .brand{font:700 17px "Inter Tight","Noto Sans TC";padding:0 10px 14px;color:#fff}
+nav a{color:#c9d0d6;text-decoration:none;padding:10px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;white-space:nowrap}
+nav a:hover{background:#22272c;color:#fff}nav a.on{background:#fff;color:#101316;font-weight:600}
+nav .bd{background:var(--red);color:#fff;border-radius:10px;font-size:12px;padding:0 7px;line-height:20px;font-weight:600}
+nav .me{margin-top:auto;padding:10px;font-size:13px;color:#9aa4ad}
+main{overflow:auto;padding:12px 16px 24px}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.top .sp{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0}.seg button.on{background:var(--ink);color:var(--bg)}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:2px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.st-draft{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
+.st-published{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
+.st-changed{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+.crew{color:#fff;border-radius:6px;padding:1px 8px;font-weight:700;font-size:13px}
+.k-A{background:var(--cA)}.k-B{background:var(--cB)}.k-C{background:var(--cC)}.k-D{background:var(--cD)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:10px;align-items:start}
+.pnl{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+.lines{display:grid;grid-template-columns:92px minmax(0,1fr) minmax(0,1fr);gap:8px}
+.lh{font-size:13px;color:var(--mute);font-weight:600;padding:0 4px}
+.ln{display:flex;flex-direction:column;justify-content:center;padding:4px 6px;border-radius:8px;background:var(--panel2)}
+.ln b{font:700 22px "Inter Tight";line-height:1}.ln span{font-size:12px;color:var(--mute)}
+.slot{min-height:58px;border-radius:8px;background:var(--panel2);border:1.5px solid transparent;padding:4px;position:relative;transition:background .12s}
+.slot .sh{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--mute);margin:0 2px 3px;white-space:nowrap;gap:4px}
+.slot .sh button{min-height:20px;padding:0 5px;font-size:11px;border-radius:5px}
+.slot.down{background:repeating-linear-gradient(135deg,var(--panel2) 0 8px,color-mix(in srgb,var(--line) 50%,transparent) 8px 16px)}
+.empty{width:100%;min-height:38px;padding:0 4px;border:1.5px dashed var(--red);color:var(--red);background:color-mix(in srgb,var(--red) 7%,transparent);border-radius:8px;font-size:13px;font-weight:600}
+.empty.sel{background:var(--red);color:#fff}
+.downtxt{font-size:13px;color:var(--mute);text-align:center;padding:8px 0}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--cc,#888);border-radius:6px;padding:3px 7px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.card .nm{font-weight:600;font-size:14px;display:flex;gap:4px;align-items:center;justify-content:space-between;white-space:nowrap}
+.card .nm small{font-weight:500;color:var(--mute);font-size:12px}
+.card .tg{display:flex;flex-wrap:wrap;gap:2px;margin-top:1px}
+.card .tg i{font-style:normal;font-size:10.5px;line-height:16px;padding:0 4px;border-radius:4px;background:var(--panel2);color:var(--mute)}
+.card .tg i.hit{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green);font-weight:600}
+.card.bad{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.card .ot{background:var(--amber);color:#fff;font-size:11px;padding:0 5px;border-radius:4px}
+.card.mini{padding:2px 7px}.card.mini .tg{display:none}
+.ghost{position:fixed;pointer-events:none;z-index:50;width:200px;transform:rotate(2deg);box-shadow:0 10px 24px rgba(0,0,0,.25);opacity:.95}
+.dragging .slot.ok{border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--panel2))}
+.dragging .slot.no{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--panel2))}
+.dragging .zone{border-color:var(--mute)}
+.over{outline:3px solid var(--cA)!important;outline-offset:1px}
+.side{display:flex;flex-direction:column;gap:10px}
+.zone{border:1.5px dashed var(--line);border-radius:8px;padding:4px;min-height:40px;display:flex;flex-direction:column;gap:3px}
+.zone>.zl{width:100%;font-size:12px;color:var(--mute);font-weight:600;display:flex;justify-content:space-between}
+.leaves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.iss{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.iss .it{font-size:13px;border-radius:6px;padding:4px 8px;background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red);font-weight:500}
+.iss .it.info{background:color-mix(in srgb,var(--amber) 15%,transparent);color:var(--amber)}
+.iss .ok{color:var(--green);font-weight:600;font-size:14px}
+.cand{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:start;padding:4px 0;border-top:1px solid var(--line)}
+.cand input{min-height:auto;width:18px;height:18px;margin-top:2px}
+.cand .v{font-size:12px;color:var(--red);white-space:nowrap}
+.cand .h{font-size:13px;color:var(--mute);white-space:nowrap}
+.note{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.cal td{padding:6px}.cal button{width:100%;display:flex;gap:8px;align-items:center;justify-content:space-between;min-height:42px}
+.bar{height:14px;background:var(--cA);border-radius:3px}
+.bar.hot{background:var(--red)}
+.bars{display:grid;grid-template-columns:7em minmax(0,1fr) 4em;gap:6px 10px;align-items:center;font-size:14px;position:relative}
+.cyc{display:grid;grid-template-columns:60px repeat(8,minmax(38px,1fr));gap:4px}
+.cyc button{padding:0;min-height:40px;font-weight:700}
+.cyc .D{background:#fde68a;color:#5b4300;border-color:#e5c34b}.cyc .N{background:#1e293b;color:#fff;border-color:#1e293b}.cyc .R{background:var(--panel2);color:var(--mute)}
+.phone{max-width:380px;margin:0 auto;background:#8fa9c9;border-radius:24px;padding:0 0 14px;overflow:hidden;border:8px solid #101316}
+.phone .hd{background:#283447;color:#fff;padding:12px 16px;font-weight:600;display:flex;justify-content:space-between}
+.msgs{padding:12px;display:flex;flex-direction:column;gap:10px;min-height:420px;max-height:62vh;overflow:auto}
+.bub{background:#fff;color:#101316;border-radius:14px;padding:10px 12px;max-width:92%;font-size:14px;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.bub .t{font-size:11px;color:#6b7680;margin-top:4px}
+.bub b{display:block;margin-bottom:2px}
+.bub .btns{display:flex;gap:6px;margin-top:8px}.bub .btns button{flex:1;background:#06c755;color:#fff;border:0}.bub .btns button.no{background:#e6e9ec;color:#101316}
+.bub table td,.bub table th{font-size:12px;padding:3px 5px;color:#101316}
+.roster{border:2px solid var(--ink)}.roster th,.roster td{border:1px solid var(--line);font-size:15px}
+.roster th{background:var(--ink);color:var(--bg)}
+.rfoot{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:10px;font-size:15px}
+dialog{border:0;border-radius:14px;padding:22px;max-width:min(640px,94vw);width:100%;background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.mt{margin-top:14px}
+@media(max-width:1100px){.wrap{grid-template-columns:minmax(0,1fr)}.side{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
+@media(max-width:800px){.app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}nav{flex-direction:row;overflow-x:auto;padding:8px;gap:2px}nav .brand,nav .me{display:none}nav a{padding:8px 10px;gap:6px}.grid2{grid-template-columns:1fr}}
+@media(max-width:560px){th,td{padding:6px 5px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){.slot,.toast{transition:none}}
+
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.nw{white-space:nowrap}
+.col{display:flex;flex-direction:column;gap:10px}
+.bd5{display:grid;grid-template-columns:52px repeat(5,minmax(118px,1fr));gap:6px;min-width:680px}
+.chd{display:flex;align-items:baseline;gap:6px;padding:0 4px}.chd b{font:700 20px "Inter Tight";line-height:1}.chd span{font-size:12px;color:var(--mute)}
+.rl{font-size:12px;font-weight:600;color:var(--mute);display:flex;align-items:center;line-height:1.25}
+.slot.focus{border-color:var(--red)}
+.ph{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.hint{font-size:13px;color:var(--mute);padding:10px 14px}
+.fixp{border-color:var(--red)}
+.fx{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:16px}
+.sub{font-size:12px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.crow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--line)}
+.clist{max-height:210px;overflow:auto}
+.zone.pool{min-height:44px;flex-direction:row;flex-wrap:wrap}
+.zone.pool .card{flex:1 1 120px}
+#dt{width:138px}#tpl{width:120px}
+.card .tg{flex-wrap:nowrap;overflow:hidden}
+.card .tg i{flex:none;white-space:nowrap}
+.clist{max-height:150px}
+@media(max-height:780px){.clist{max-height:96px}.fixp .ph{margin-bottom:2px}.iss{margin-top:6px}}
+@media(max-width:700px){.fx{grid-template-columns:1fr}}
+.rs{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;align-items:start}
+.rsv img{display:block;width:auto;max-width:100%;max-height:calc(92vh - 48px);margin:0 auto;border-radius:8px;border:1px solid var(--line)}
+.rsc{display:flex;flex-direction:column;gap:10px}.rsc label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute);font-weight:600}
+.rsc input[type=file]{padding:6px;min-height:0}
+dialog{max-width:min(980px,96vw);max-height:96vh;overflow:auto}
+.rimg{display:block;width:100%;border-radius:8px;margin-top:6px;cursor:zoom-in}
+@media(max-width:700px){.rs{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav id="nav">
+  <div class="brand">輪班排班系統</div>
+  <a href="#board" data-v="board">排班看板</a>
+  <a href="#plan" data-v="plan">多日預排</a>
+  <a href="#overtime" data-v="overtime">加班中心</a>
+  <a href="#approve" data-v="approve">經理核准 <span class="bd" id="bdA" hidden></span></a>
+  <a href="#line" data-v="line">LINE 模擬 <span class="bd" id="bdL" hidden></span></a>
+  <a href="#report" data-v="report">報表</a>
+  <a href="#setup" data-v="setup">設定</a>
+  <div class="me">登入：王經理（經理）<br>原型：員工、HR、LINE 皆為模擬資料</div>
+</nav>
+<main id="main"><p>載入中…</p></main>
+</div>
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const pad=n=>String(n).padStart(2,'0');
+const BASE=Date.UTC(2026,11,7);
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)};
+const dayIdx=s=>Math.round((parse(s)-BASE)/864e5);
+const addDays=(s,n)=>{const t=new Date(parse(s)+n*864e5);return `${t.getUTCFullYear()}-${pad(t.getUTCMonth()+1)}-${pad(t.getUTCDate())}`};
+const WK='日一二三四五六';
+const fmtD=s=>{const t=new Date(parse(s));return `${t.getUTCMonth()+1}/${t.getUTCDate()}（${WK[t.getUTCDay()]}）`};
+const today=(()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`})();
+const hm=t=>{const d=new Date(t);return `${pad(d.getHours())}:${pad(d.getMinutes())}`};
+
+/* ---------- master data (simulated HR) ---------- */
+const MODEL={M:['A','B','C','A','B'],P:['B','C','A','C','A']};
+const SLOTS=[];
+[1,2,3,4,5].forEach(i=>{SLOTS.push({id:`L${i}-M`,line:i,kind:'M',skill:'M-'+MODEL.M[i-1]});SLOTS.push({id:`L${i}-P`,line:i,kind:'P',skill:'P-'+MODEL.P[i-1]})});
+SLOTS.push({id:'CASE',skill:'CASE'},{id:'LEAD',skill:'LEAD'},{id:'R-A',skill:'R-A'},{id:'R-B',skill:'R-B'},{id:'R-C',skill:'R-C'});
+const SL=Object.fromEntries(SLOTS.map(s=>[s.id,s]));
+const SKN={'M-A':'捲菸A','M-B':'捲菸B','M-C':'捲菸C','P-A':'包裝A','P-B':'包裝B','P-C':'包裝C','CASE':'裝箱','LEAD':'領班','R-A':'維修A','R-B':'維修B','R-C':'維修C'};
+const OPSK=['M-A','M-B','M-C','P-A','P-B','P-C','CASE'];
+const slotName=s=>s.line?`${pad(s.line)} 線${s.kind==='M'?'捲菸機':'包裝機'}`:{CASE:'裝箱機',LEAD:'領班','R-A':'A 型技師','R-B':'B 型技師','R-C':'C 型技師'}[s.id];
+const CREWS=['A','B','C','D'];
+const NAMES={A:'Leo John Amy Mary Tom Ken Sam Bob Ivy Ray Steven Joe Chen Lin Wu',B:'Alex Ben Cindy David Eric Fiona Gary Helen Ian Jack Kevin Linda Huang Tsai Lee',C:'Mike Nancy Oscar Peter Quinn Rose Tony Una Vicky Will Yuki Zoe Kuo Hsu Yang',D:'Allen Betty Carl Daisy Evan Frank Grace Henry Irene Jason Kelly Louis Chang Liu Lai'};
+const people=[];let en=0;
+CREWS.forEach(c=>{const nm=NAMES[c].split(' ');SLOTS.forEach((s,i)=>{
+  const role=s.id==='LEAD'?'lead':s.id.startsWith('R-')?'mech':'op';
+  const p={id:'E'+String(++en).padStart(3,'0'),name:nm[i],crew:c,home:s.id,role,skills:new Set([s.skill]),ot:Math.round(rnd()*21)*2};
+  if(role==='op'){const k=1+Math.floor(rnd()*2);for(let j=0;j<k;j++)p.skills.add(OPSK[Math.floor(rnd()*7)])}
+  if(role==='lead')for(let j=0;j<4;j++)p.skills.add(OPSK[Math.floor(rnd()*7)]);
+  people.push(p)})});
+const P=Object.fromEntries(people.map(p=>[p.id,p]));
+const byName=n=>people.find(p=>p.name===n);
+byName('Joe').skills.add('M-B');
+const leaderOf=c=>people.find(p=>p.crew===c&&p.role==='lead');
+const LEAVES=['特休','事假','病假','公假','婚假','喪假','產假','陪產假','公傷假','補休','曠職'];
+
+/* ---------- shift pattern (四班二輪) ---------- */
+const SHN={D:'日班',N:'夜班',R:'休'};
+const SHT={D:['08:00','20:00'],N:['20:00','08:00']};
+const DEF_CYC={A:'DDNNRRRR',B:'RRDDNNRR',C:'RRRRDDNN',D:'NNRRRRDD'};
+let cyc=Object.fromEntries(CREWS.map(c=>[c,[...DEF_CYC[c]]]));
+let effFrom='2026-12-07';
+const shiftOf=(c,di)=>{const L=cyc[c].length;return cyc[c][((di%L)+L)%L]};
+const crewOn=(date,sh)=>CREWS.find(c=>shiftOf(c,dayIdx(date))===sh)||null;
+
+/* ---------- schedules ---------- */
+const S={};const key=(d,s)=>d+'|'+s;
+const homeMap=c=>Object.fromEntries(people.filter(p=>p.crew===c).map(p=>[p.home,p.id]));
+function applyMap(sc,map){sc.assign={};for(const[sid,pid]of Object.entries(map)){const p=P[pid];if(p&&(p.crew===sc.crew||sc.ot.has(pid))&&!sc.leave[pid]&&!sc.down.has(sid))sc.assign[sid]=pid}}
+function sched(date,sh){const k=key(date,sh);if(!S[k]){const crew=crewOn(date,sh);S[k]={date,sh,crew,assign:{},leave:{},ot:new Set(),down:new Set(),prev:{},status:'draft',hist:[]};if(crew)applyMap(S[k],homeMap(crew))}return S[k]}
+const slotOfP=(sc,pid)=>Object.keys(sc.assign).find(k=>sc.assign[k]===pid);
+const poolOf=sc=>people.filter(p=>(p.crew===sc.crew||sc.ot.has(p.id))&&!slotOfP(sc,p.id)&&!sc.leave[p.id]);
+const poolFit=(sc,sid)=>poolOf(sc).filter(p=>p.role!=='lead'&&p.skills.has(SL[sid].skill));
+function snap(sc){sc.hist.push(JSON.stringify({a:sc.assign,l:sc.leave,o:[...sc.ot],d:[...sc.down]}));if(sc.hist.length>40)sc.hist.shift()}
+function undo(sc){const h=sc.hist.pop();if(!h)return toast('沒有可以復原的步驟');const o=JSON.parse(h);const was=new Set(o.o);
+  sc.ot.forEach(id=>{if(!was.has(id))P[id].ot-=12});was.forEach(id=>{if(!sc.ot.has(id))P[id].ot+=12});
+  sc.assign=o.a;sc.leave=o.l;sc.ot=was;sc.down=new Set(o.d);touch(sc);toast('已復原上一步')}
+function touch(sc){if(sc.status==='published')sc.status='changed'}
+function issues(sc){const out=[];const ld=leaderOf(sc.crew);const lsub=ld&&slotOfP(sc,ld.id)&&slotOfP(sc,ld.id)!=='LEAD';
+  for(const s of SLOTS){if(sc.down.has(s.id))continue;const pid=sc.assign[s.id];
+    if(!pid){if(!(s.id==='LEAD'&&lsub))out.push({sid:s.id,t:'gap',m:`${slotName(s)} 缺人`})}
+    else if(!P[pid].skills.has(s.skill))out.push({sid:s.id,t:'skill',m:`${P[pid].name} 不會${SKN[s.skill]}`})}
+  if(lsub)out.push({t:'info',m:`領班 ${ld.name} 頂替 ${slotName(SL[slotOfP(sc,ld.id)])}`});return out}
+const gaps=sc=>issues(sc).filter(i=>i.t==='gap').length;
+function auto(sc){snap(sc);const ld=leaderOf(sc.crew);
+  const pool=people.filter(p=>(p.crew===sc.crew||sc.ot.has(p.id))&&!sc.leave[p.id]&&p.role!=='lead');
+  const slots=SLOTS.filter(s=>s.id!=='LEAD'&&!sc.down.has(s.id));
+  const rank=(s,p)=>sc.assign[s.id]===p.id?0:p.home===s.id?1:2+p.skills.size;
+  const el={};slots.forEach(s=>{el[s.id]=pool.filter(p=>p.skills.has(s.skill)).sort((a,b)=>rank(s,a)-rank(s,b))});
+  slots.sort((a,b)=>el[a.id].length-el[b.id].length);
+  const own={};const tryS=(sid,seen)=>{for(const p of el[sid]){if(seen.has(p.id))continue;seen.add(p.id);if(!own[p.id]||tryS(own[p.id],seen)){own[p.id]=sid;return true}}return false};
+  slots.forEach(s=>tryS(s.id,new Set()));
+  sc.assign={};for(const pid in own)sc.assign[own[pid]]=pid;
+  if(ld&&!sc.leave[ld.id])sc.assign.LEAD=ld.id;touch(sc);return gaps(sc)}
+
+/* ---------- overtime / LINE mock ---------- */
+const INV=[];const MSG=[];let invN=0;
+const msg=(to,o)=>MSG.push({to,t:Date.now(),...o});
+function viol(p,date,sh){const di=dayIdx(date);const v=[];
+  if(sh==='D'&&shiftOf(p.crew,di-1)==='N')v.push('前一晚夜班 08:00 才下班，休息不足 11 小時');
+  if(sh==='N'&&shiftOf(p.crew,di+1)==='D')v.push('隔天 08:00 要上日班，休息不足 11 小時');
+  if(p.ot+12>46)v.push(`本月加班將達 ${p.ot+12}h，超過 46h 上限`);return v}
+function cands(sc,sid){const di=dayIdx(sc.date);const sk=SL[sid].skill;
+  return people.filter(p=>p.crew!==sc.crew&&shiftOf(p.crew,di)==='R'&&p.skills.has(sk)&&!Object.values(S).some(x=>x.date===sc.date&&x.ot.has(p.id)))
+   .map(p=>({p,v:viol(p,sc.date,sc.sh)})).sort((a,b)=>a.v.length-b.v.length||a.p.ot-b.p.ot)}
+const invTitle=i=>`${fmtD(i.date)} ${SHN[i.sh]} ${slotName(SL[i.sid])}`;
+function sendInv(sc,sid,pids,mins){const i={id:'OT-'+String(++invN).padStart(3,'0'),k:key(sc.date,sc.sh),date:sc.date,sh:sc.sh,sid,cands:pids,resp:Object.fromEntries(pids.map(p=>[p,'wait'])),status:'pending',by:null,viol:[],exp:Date.now()+mins*6e4,t:Date.now()};
+  INV.unshift(i);pids.forEach(p=>msg(p,{kind:'invite',inv:i.id}));toast(`已用 LINE 邀請 ${pids.length} 人，${mins} 分鐘內回覆`)}
+function fill(i){const sc=S[i.k];const p=P[i.by];snap(sc);sc.ot.add(p.id);p.ot+=12;
+  if(sc.assign[i.sid])toast(`${slotName(SL[i.sid])} 已有人，${p.name} 先放入待分配`);else sc.assign[i.sid]=p.id;
+  i.status='filled';touch(sc);msg(p.id,{kind:'text',text:`加班成立：${invTitle(i)}，${SHT[i.sh][0]} 上班。`})}
+function respond(id,pid,yes){const i=INV.find(x=>x.id===id);if(!i)return;
+  if(i.status!=='pending'){msg(pid,{kind:'text',text:'這筆加班已經額滿或結束，謝謝你。'});return}
+  if(!yes){i.resp[pid]='no';if(Object.values(i.resp).every(r=>r!=='wait'))i.status='declined';return}
+  i.resp[pid]='yes';i.by=pid;
+  i.cands.filter(c=>c!==pid&&i.resp[c]==='wait').forEach(c=>{i.resp[c]='full';msg(c,{kind:'text',text:`${invTitle(i)} 已由其他同仁承接，謝謝你。`})});
+  const v=viol(P[pid],i.date,i.sh);
+  if(v.length){i.status='approval';i.viol=v;msg('MGR',{kind:'approval',inv:i.id});msg(pid,{kind:'text',text:'已收到你的同意。這次加班涉及法規限制，經理核准後才會成立。'})}
+  else fill(i)}
+function decide(id,ok){const i=INV.find(x=>x.id===id);if(!i||i.status!=='approval')return;
+  if(ok){fill(i);toast(`已核准，${P[i.by].name} 加班成立`)}else{i.status='rejected';msg(i.by,{kind:'text',text:`經理未核准 ${invTitle(i)} 的加班。`});toast('已駁回，缺口需另找人')}}
+const IST={pending:['等待回覆','st-draft'],approval:['待經理核准','st-changed'],filled:['已成立','st-published'],expired:['逾時','st-changed'],declined:['全部拒絕','st-changed'],rejected:['經理駁回','st-changed'],cancelled:['已取消','st-draft']};
+const left=t=>{const s=Math.max(0,Math.round((t-Date.now())/1000));return `${pad(Math.floor(s/60))}:${pad(s%60)}`};
+
+/* ---------- templates ---------- */
+const TPL=[{id:'std',name:'標準配置（原座位）',crew:null}];
+
+/* ---------- seed demo state ---------- */
+const cur={date:today,sh:'D',sel:null,who:'MGR',mins:30};
+{const sc=sched(today,'D');if(sc.crew){const p=P[sc.assign['L2-M']];if(p){delete sc.assign['L2-M'];sc.leave[p.id]='病假'}}
+ const n1=sched(addDays(today,1),'N');if(n1.crew){const p=P[n1.assign['L4-P']];if(p){delete n1.assign['L4-P'];n1.leave[p.id]='特休'}}
+ const y=sched(addDays(today,-1),'D');y.status='published';const yn=sched(addDays(today,-1),'N');yn.status='published'}
+
+/* ---------- rendering ---------- */
+const card=(p,sc,sid,mini)=>{const need=sid&&SL[sid]?SL[sid].skill:null;const bad=need&&!p.skills.has(need);
+  return `<div class="card${mini?' mini':''}${bad?' bad':''}" data-pid="${p.id}" style="--cc:var(--c${p.crew})"><div class="nm"><span>${esc(p.name)} <small>${p.crew}組${p.role==='lead'?'・領班':p.role==='mech'?'・技師':''}</small></span>${sc&&sc.ot.has(p.id)?'<span class="ot">加班</span>':''}</div><div class="tg">${[...p.skills].filter(k=>k!=='LEAD').map(k=>`<i class="${k===need?'hit':''}">${SKN[k]}</i>`).join('')}</div></div>`};
+function slotHTML(sc,sid,tag){const s=SL[sid];const pid=sc.assign[sid];const down=sc.down.has(sid);const n=poolFit(sc,sid).length;
+  const body=down?'<div class="downtxt">停機中</div>':pid?card(P[pid],sc,sid):`<button class="empty${cur.sel===sid?' sel':''}" data-act="sel" data-sid="${sid}">${n?`缺人・待分配 ${n} 人可補`:'缺人・找加班'}</button>`;
+  return `<div class="slot${down?' down':''}${cur.sel===sid?' focus':''}" data-drop="slot:${sid}" data-skill="${s.skill}"><div class="sh"><span>${tag}</span>${s.line||sid==='CASE'?`<button data-act="down" data-sid="${sid}">${down?'復機':'停機'}</button>`:''}</div>${body}</div>`}
+function vBoard(){const sc=sched(cur.date,cur.sh);
+  const st={draft:['草稿','st-draft'],published:['已發布','st-published'],changed:['已發布・有修改','st-changed']}[sc.status];
+  const nav=`<button data-act="day" data-n="-1" aria-label="前一天">◀</button><input type="date" id="dt" value="${cur.date}" aria-label="日期"><button data-act="day" data-n="1" aria-label="後一天">▶</button>
+   <div class="seg"><button data-act="sh" data-sh="D" class="${cur.sh==='D'?'on':''}">日班</button><button data-act="sh" data-sh="N" class="${cur.sh==='N'?'on':''}">夜班</button></div>`;
+  if(!sc.crew)return `<h1 class="vh">排班看板</h1><div class="top">${nav}</div><div class="pnl">這一班在目前的班制設定中沒有班組上班。請到「設定」檢查輪班週期。</div>`;
+  const tpls=TPL.filter(t=>!t.crew||t.crew===sc.crew);
+  const iss=issues(sc);const ld=leaderOf(sc.crew);const g=iss.filter(i=>i.t==='gap'&&i.sid!=='LEAD');
+  const sug=g.length===1&&!poolFit(sc,g[0].sid).length&&ld&&sc.assign.LEAD===ld.id&&ld.skills.has(SL[g[0].sid].skill)?`<button class="sm" data-act="leadsub" data-sid="${g[0].sid}">建議：領班 ${esc(ld.name)} 頂替 ${slotName(SL[g[0].sid])}</button>`:'';
+  const pool=poolOf(sc);const L=[1,2,3,4,5];
+  const fix=cur.sel&&!sc.assign[cur.sel]&&!sc.down.has(cur.sel)?otPanel(sc):(g.length?`<div class="pnl hint">點上方紅色缺口開始補人：先從待分配找，沒有才發加班邀請。</div>`:'');
+  return `<h1 class="vh">排班看板</h1><div class="top"><span class="crew k-${sc.crew}">${sc.crew} 組</span><b class="nw">${SHN[sc.sh]} ${SHT[sc.sh][0]}–${SHT[sc.sh][1]}</b><span class="chip ${st[1]}">${st[0]}</span>${nav}<span class="sp"></span>
+   <select id="tpl" aria-label="模板"><option value="">模板…</option><option value="__save">＋ 存目前配置為模板</option><optgroup label="套用">${tpls.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</optgroup></select>
+   <button data-act="undo">復原</button><button data-act="auto">自動排班</button><button data-act="roster">班表圖</button><button class="pri" data-act="publish">發布通知</button></div>
+  <div class="wrap"><div class="col"><div class="pnl"><div class="scroll"><div class="bd5">
+   <span></span>${L.map(i=>`<div class="chd"><b>${pad(i)}</b><span>捲${MODEL.M[i-1]}・包${MODEL.P[i-1]}</span></div>`).join('')}
+   <div class="rl">捲菸<br>Maker</div>${L.map(i=>slotHTML(sc,`L${i}-M`,`${MODEL.M[i-1]} 型`)).join('')}
+   <div class="rl">包裝<br>Packer</div>${L.map(i=>slotHTML(sc,`L${i}-P`,`${MODEL.P[i-1]} 型`)).join('')}
+   <div class="rl">支援</div>${slotHTML(sc,'CASE','裝箱 Case Packer')}${slotHTML(sc,'LEAD','領班 Leader')}${['A','B','C'].map(m=>slotHTML(sc,'R-'+m,`技師 ${m} 型`)).join('')}
+   </div></div>
+   <div class="iss">${iss.length?iss.map(i=>`<span class="it ${i.t==='info'?'info':''}">${esc(i.m)}</span>`).join(''):'<span class="ok">✓ 全部位置已排滿，沒有違規</span>'}${sug}</div></div>${fix}</div>
+  <div class="side"><div class="pnl"><div class="ph"><h3>待分配</h3><span class="note">${pool.length} 人・拖進來＝移出位置</span></div><div class="zone pool" data-drop="pool">${pool.map(p=>card(p,sc,null,true)).join('')}</div></div>
+   <div class="pnl"><div class="ph"><h3>請假區</h3><span class="note">拖進假別＝請整班</span></div><div class="leaves">${LEAVES.map(l=>{const ps=Object.keys(sc.leave).filter(id=>sc.leave[id]===l);return `<div class="zone" data-drop="leave:${l}"><div class="zl"><span>${l}</span><span>${ps.length||''}</span></div>${ps.map(id=>card(P[id],sc,null,true)).join('')}</div>`}).join('')}</div></div></div></div>`}
+function otPanel(sc){const sid=cur.sel;const cs=cands(sc,sid);const pf=poolFit(sc,sid);
+  return `<div class="pnl fixp"><div class="ph"><h3>補人：${slotName(SL[sid])}（需要 ${SKN[SL[sid].skill]}）</h3><button class="sm" data-act="sel" data-sid="${sid}">關閉</button></div><div class="fx">
+   <div><div class="sub">① 待分配（優先）</div>${pf.length?pf.map(p=>`<div class="crow"><span><b>${esc(p.name)}</b> <span class="crew k-${p.crew}">${p.crew}</span></span><button class="sm pri" data-act="fillpool" data-pid="${p.id}">直接補上</button></div>`).join(''):'<p class="note">沒有會這項技能的人。</p>'}</div>
+   <div><div class="sub">② 加班（休息中的班組，本月加班少的在前）${pf.length?'・待分配可補，通常不需要':''}</div><div class="clist">
+   ${cs.length?cs.map(({p,v},i)=>`<label class="cand"><input type="checkbox" class="cb" value="${p.id}" ${i<3&&!v.length&&!pf.length?'checked':''}><span><b>${esc(p.name)}</b> <span class="crew k-${p.crew}">${p.crew}</span>${v.map(x=>` <span class="v">⚠ ${esc(x)}</span>`).join('')}</span><span class="h">${p.ot}h</span></label>`).join(''):'<p class="note">沒有休息中、具備這項技能的人。</p>'}</div>
+   ${cs.length?`<div class="top" style="margin:8px 0 0"><label class="note" for="mins">回覆期限</label><select id="mins">${[10,30,60,120].map(m=>`<option ${m===cur.mins?'selected':''} value="${m}">${m} 分鐘</option>`).join('')}</select><button class="pri" data-act="sendot">發送 LINE 邀請</button></div>`:''}</div></div></div>`}
+
+/* ---------- roster image (canvas) ---------- */
+const CO={name:'示範菸品製造廠',logo:null};
+const recOf=id=>id==='ALL'?{name:'公版',id:''}:id==='MGR'?{name:'王經理',id:'MGR'}:{name:P[id].name,id};
+function drawRoster(sc,rec){
+  const W=1080,H=1190,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const F='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+  const isD=sc.sh==='D',ac=isD?'#f59e0b':'#3b4a8c',cc={A:'#2563eb',B:'#16a34a',C:'#ea580c',D:'#9333ea'}[sc.crew];
+  const rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()};
+  const T=(t,X,Y,sz,col,wt,al)=>{x.font=`${wt||500} ${sz}px ${F}`;x.fillStyle=col;x.textAlign=al||'left';x.textBaseline='alphabetic';x.fillText(t,X,Y)};
+  x.fillStyle='#f3f4f6';x.fillRect(0,0,W,H);
+  // header
+  x.fillStyle='#101316';x.fillRect(0,0,W,150);x.fillStyle=ac;x.fillRect(0,146,W,4);
+  rr(40,32,84,84,16);x.fillStyle='#fff';x.fill();
+  if(CO.logo){const im=CO.logo,k=Math.min(68/im.width,68/im.height);x.drawImage(im,82-im.width*k/2,74-im.height*k/2,im.width*k,im.height*k)}
+  else{rr(48,40,68,68,12);x.fillStyle=ac;x.fill();T(CO.name.slice(0,1),82,89,40,'#fff',700,'center')}
+  T(CO.name,144,76,34,'#fff',700);T('生產部・輪班班表',144,112,20,'#9aa4ad',500);
+  T('SHIFT ROSTER',W-40,70,28,ac,700,'right');
+  rr(W-224,86,184,36,18);x.fillStyle='#d81f14';x.fill();T('內部機密 CONFIDENTIAL',W-132,110,15,'#fff',700,'center');
+  // date band
+  x.fillStyle='#fff';x.fillRect(0,150,W,160);
+  const t=new Date(parse(sc.date)),md=`${t.getUTCMonth()+1}/${t.getUTCDate()}`;
+  T(md,40,262,104,'#101316',700);x.font=`700 104px ${F}`;const mw=x.measureText(md).width;
+  T(`週${WK[t.getUTCDay()]}`,40+mw+16,262,40,'#566069',600);T(`${t.getUTCFullYear()}`,40+mw+18,212,24,'#566069',600);
+  rr(W-240,176,200,60,30);x.fillStyle=ac;x.fill();T(isD?'日班 DAY':'夜班 NIGHT',W-140,217,28,'#fff',700,'center');
+  rr(W-240-136,176,120,60,30);x.fillStyle=cc;x.fill();T(`${sc.crew} 組`,W-316,217,28,'#fff',700,'center');
+  T(`${SHT[sc.sh][0]} – ${SHT[sc.sh][1]}`,W-40,284,32,'#101316',700,'right');
+  // table
+  const cols=[40,190,470,750],cw=[150,280,280,290],top=336,hh=52,rh=94;
+  x.fillStyle='#101316';rr(40,top,1000,hh,10);x.fill();
+  ['Workline','Maker 捲菸機','Packer 包裝機','Case Packer 裝箱'].forEach((h,i)=>T(h,cols[i]+(i?16:16),top+34,21,'#fff',700));
+  const nm=(sid,X,Y,w,big)=>{const pid=sc.assign[sid];const cy=Y+rh/2;
+    if(sc.down.has(sid)){T('停機',X+16,cy+10,30,'#8a949d',600);return}
+    if(!pid){T('— 待補 —',X+16,cy+10,30,'#d81f14',700);return}
+    const o=sc.ot.has(pid);T(P[pid].name,X+16,cy+(big?4:0)+4,big?40:36,'#101316',700);
+    if(o){x.font=`700 36px ${F}`;const nw=x.measureText(P[pid].name).width;rr(X+28+nw,cy-14,56,28,14);x.fillStyle='#a35f00';x.fill();T('加班',X+56+nw,cy+6,16,'#fff',700,'center')}};
+  for(let i=1;i<=5;i++){const Y=top+hh+8+(i-1)*rh;
+    rr(40,Y,1000,rh-8,10);x.fillStyle=i%2?'#fff':'#eceff2';x.fill();x.fillStyle=ac;x.fillRect(40,Y+12,6,rh-32);
+    T(pad(i),62,Y+52,42,'#101316',700);
+    nm(`L${i}-M`,cols[1],Y-4,0);T(`${MODEL.M[i-1]} 型`,cols[1]+16,Y+rh-20,17,'#566069',500);
+    nm(`L${i}-P`,cols[2],Y-4,0);T(`${MODEL.P[i-1]} 型`,cols[2]+16,Y+rh-20,17,'#566069',500)}
+  rr(750,top+hh+8,290,5*rh-8,10);x.fillStyle='#fff7e6';x.fill();x.strokeStyle=ac;x.lineWidth=3;x.stroke();
+  T('全線共用',895,top+hh+60,20,'#566069',600,'center');
+  x.save();x.textAlign='center';const cp=sc.assign.CASE;
+  T(sc.down.has('CASE')?'停機':cp?P[cp].name:'— 待補 —',895,top+hh+8+(5*rh-8)/2+14,48,sc.down.has('CASE')?'#8a949d':cp?'#101316':'#d81f14',700,'center');
+  if(cp&&sc.ot.has(cp))T('加班',895,top+hh+8+(5*rh-8)/2+52,22,'#a35f00',700,'center');x.restore();
+  // support
+  const sy=top+hh+8+5*rh+22;T('現場支援  ON-SITE SUPPORT',40,sy+8,22,'#101316',700);
+  [['LEAD','領班','LEADER'],['R-A','技師 A 型','MECHANIC'],['R-B','技師 B 型','MECHANIC'],['R-C','技師 C 型','MECHANIC']].forEach(([sid,l,e],i)=>{
+    const X=40+i*(238+16),Y=sy+26;rr(X,Y,238,118,12);x.fillStyle='#fff';x.fill();x.fillStyle=cc;x.fillRect(X,Y+14,6,90);
+    T(l,X+22,Y+34,20,'#566069',600);T(e,X+22,Y+56,14,'#8a949d',600);
+    const pid=sc.assign[sid];T(pid?P[pid].name:'— 待補 —',X+22,Y+100,36,pid?'#101316':'#d81f14',700);
+    if(pid&&sc.ot.has(pid))T('加班',X+216,Y+34,16,'#a35f00',700,'right')});
+  // footer
+  const fy=H-148;x.fillStyle='#b3180f';x.fillRect(0,fy,W,148);
+  T('機密文件　禁止外流',W/2,fy+46,34,'#fff',700,'center');
+  T('本班表僅供公司內部人員使用，禁止拍照、截圖、轉傳或外流。',W/2,fy+82,21,'#fff',500,'center');
+  const dn=`RS-${sc.date.replace(/-/g,'')}-${sc.sh}-${sc.crew}`,now=new Date();
+  T(`文件編號 ${dn}　發布人 王經理　發布 ${pad(now.getHours())}:${pad(now.getMinutes())}　收件人 ${rec.name}${rec.id&&rec.id!=='MGR'?'（'+rec.id+'）':''}`,W/2,fy+120,16,'#ffd9d5',500,'center');
+  // watermark
+  x.save();x.globalAlpha=.085;x.translate(W/2,H/2);x.rotate(-.48);x.fillStyle='#000';x.font=`700 30px ${F}`;x.textAlign='center';
+  const wm=`${rec.name}${rec.id&&rec.id!=='MGR'?' '+rec.id:''}　內部資料 禁止外流`;
+  for(let yy=-900,k=0;yy<900;yy+=130,k++)for(let xx=-1100+(k%2)*300;xx<1100;xx+=600)x.fillText(wm,xx,yy);x.restore();
+  return c}
+const rosterURL=(sc,id)=>drawRoster(sc,recOf(id)).toDataURL('image/jpeg',.9);
+async function showRoster(sc,who){const d=$('#dlg');try{await document.fonts.load('700 30px "Noto Sans TC"')}catch(e){}
+  const ids=[...new Set([...people.filter(p=>p.crew===sc.crew).map(p=>p.id),...sc.ot])];
+  const opts=[['MGR','王經理（經理）'],...ids.map(id=>[id,`${P[id].name}（${P[id].crew} 組）`]),['ALL','公版（無個人浮水印）']];
+  d.innerHTML=`<div class="rs"><div class="rsv"><img id="rimg" alt="班表圖片預覽"></div><div class="rsc"><h2>班表圖片</h2>
+   <label>公司名稱<input id="cname" value="${esc(CO.name)}"></label><label>公司 LOGO（PNG／JPG）<input type="file" id="clogo" accept="image/*"></label>
+   <label>預覽收件人<select id="rrec">${opts.map(([v,l])=>`<option value="${v}" ${v===who?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+   <p class="note">每位同仁收到的圖片，浮水印和頁尾都會印上自己的姓名與工號。圖片外流時可以追查來源。</p>
+   <div class="top"><button data-act="copy">複製文字版</button><button class="pri" data-act="close">關閉</button></div></div></div>`;
+  const upd=()=>{$('#rimg').src=rosterURL(sc,$('#rrec').value)};
+  $('#cname').oninput=e=>{CO.name=e.target.value||'公司名稱';upd()};$('#rrec').onchange=upd;
+  $('#clogo').onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{CO.logo=im;upd()};im.src=fr.result};fr.readAsDataURL(f)};
+  upd();d.showModal()}
+function vPlan(){const rows=[];for(let d=0;d<14;d++){const date=addDays(today,d);rows.push(`<tr><td><b>${fmtD(date)}</b></td>${['D','N'].map(sh=>{const c=crewOn(date,sh);const sc=S[key(date,sh)];
+   const st=!sc?['未排','']:sc.status==='published'?['已發布','st-published']:sc.status==='changed'?['已發布・有修改','st-changed']:gaps(sc)?[`草稿・缺 ${gaps(sc)}`,'st-changed']:['草稿','st-draft'];
+   return `<td><button data-act="goto" data-date="${date}" data-sh="${sh}">${c?`<span class="crew k-${c}">${c} 組</span>`:'—'}<span class="chip ${st[1]}">${st[0]}</span></button></td>`}).join('')}</tr>`)}
+  return `<div class="top"><h1>多日預排（14 天）</h1><span class="sp"></span><button data-act="bulk">14 天全部套用模板並自動排班</button></div>
+   <div class="pnl scroll"><table class="cal"><thead><tr><th>日期</th><th>日班 ${SHT.D.join('–')}</th><th>夜班 ${SHT.N.join('–')}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+   <p class="note mt">點任一格進入該班的排班看板。班組由「設定」裡的輪班週期自動算出。</p>`}
+function vOT(){return `<div class="top"><h1>加班中心</h1></div><div class="pnl scroll"><table><thead><tr><th>編號</th><th>缺口</th><th>邀請對象</th><th>狀態</th><th class="n">剩餘</th><th></th></tr></thead><tbody>
+  ${INV.length?INV.map(i=>`<tr><td>${i.id}</td><td>${invTitle(i)}</td><td>${i.cands.map(c=>`${esc(P[c].name)}<small class="note">（${{wait:'未回',yes:'同意',no:'拒絕',full:'額滿',timeout:'逾時'}[i.resp[c]]}）</small>`).join('、')}</td><td><span class="chip ${IST[i.status][1]}">${IST[i.status][0]}</span>${i.by&&i.status!=='pending'?`<div class="note">${esc(P[i.by].name)}</div>`:''}</td><td class="n">${i.status==='pending'?`<span data-exp="${i.exp}">${left(i.exp)}</span>`:''}</td><td>${i.status==='pending'?`<button class="sm" data-act="cancel" data-inv="${i.id}">取消</button>`:''}</td></tr>`).join(''):'<tr><td colspan="6" class="note">還沒有加班邀請。到排班看板點紅色的缺人格子，就能發出邀請。</td></tr>'}</tbody></table></div>`}
+function vApprove(){const L=INV.filter(i=>i.status==='approval');const done=INV.filter(i=>i.viol.length&&i.status!=='approval');
+  const row=i=>`<div class="pnl mt"><div class="top"><h3>${esc(P[i.by].name)}（${P[i.by].crew} 組）→ ${invTitle(i)}</h3><span class="sp"></span>${i.status==='approval'?`<button data-act="decide" data-inv="${i.id}" data-ok="0">駁回</button><button class="pri" data-act="decide" data-inv="${i.id}" data-ok="1">核准</button>`:`<span class="chip ${IST[i.status][1]}">${IST[i.status][0]}</span>`}</div>${i.viol.map(v=>`<div class="v" style="color:var(--red)">⚠ ${esc(v)}</div>`).join('')}</div>`;
+  return `<div class="top"><h1>經理核准</h1></div><p class="note">員工同意加班，但違反法規限制時，會送到這裡。核准後加班才成立（之後改為 LINE 核准）。</p>
+   ${L.length?L.map(row).join(''):'<div class="pnl mt note">目前沒有待核准的加班。</div>'}${done.length?`<h2 class="mt">已處理</h2>${done.map(row).join('')}`:''}`}
+function bubble(m){const t=`<div class="t">${hm(m.t)}</div>`;const i=m.inv&&INV.find(x=>x.id===m.inv);
+  if(m.kind==='invite'){const act=i.status==='pending'&&i.resp[cur.who]==='wait';return `<div class="bub"><b>加班邀請</b>${invTitle(i)}<br>${SHT[i.sh][0]}–${SHT[i.sh][1]}，共 12 小時${act?`<div class="note">剩餘 <span data-exp="${i.exp}">${left(i.exp)}</span></div><div class="btns"><button data-act="resp" data-inv="${i.id}" data-yes="1">同意加班</button><button class="no" data-act="resp" data-inv="${i.id}" data-yes="0">無法</button></div>`:`<div class="note">（${{yes:'你已同意',no:'你已拒絕',full:'已額滿',timeout:'已逾時',wait:IST[i.status][0]}[i.resp[cur.who]]}）</div>`}${t}</div>`}
+  if(m.kind==='approval')return `<div class="bub"><b>加班核准請求</b>${esc(P[i.by].name)} 同意 ${invTitle(i)} 的加班，但：${i.viol.map(v=>`<div style="color:#d81f14">⚠ ${esc(v)}</div>`).join('')}${i.status==='approval'?`<div class="btns"><button data-act="decide" data-inv="${i.id}" data-ok="1">核准</button><button class="no" data-act="decide" data-inv="${i.id}" data-ok="0">駁回</button></div>`:`<div class="note">（${IST[i.status][0]}）</div>`}${t}</div>`;
+  if(m.kind==='roster')return `<div class="bub"><b>班表已發布（點圖放大）</b><img class="rimg" data-act="zoom" src="${m.url}" alt="班表圖片">${t}</div>`;
+  return `<div class="bub">${esc(m.text)}${t}</div>`}
+function vLine(){const ids=[...new Set(MSG.filter(m=>m.to!=='MGR').map(m=>m.to))];
+  const opts=[['MGR','王經理（經理）'],...ids.map(id=>[id,`${P[id].name}（${P[id].crew} 組）`]),...people.filter(p=>!ids.includes(p.id)).map(p=>[p.id,`${p.name}（${p.crew} 組）`])];
+  const ms=MSG.filter(m=>m.to===cur.who);
+  return `<div class="top"><h1>LINE 模擬收件匣</h1><span class="sp"></span><label class="note" for="who">切換身分</label><select id="who">${opts.map(([v,l])=>`<option value="${v}" ${v===cur.who?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
+   <div class="phone"><div class="hd"><span>排班系統（官方帳號）</span><span>${cur.who==='MGR'?'王經理':esc(P[cur.who].name)}</span></div><div class="msgs" id="msgs">${ms.length?ms.map(bubble).join(''):'<div class="bub">目前沒有訊息。</div>'}</div></div>
+   <p class="note mt" style="text-align:center">這裡模擬員工手機收到的 LINE 訊息。之後串接 LINE 官方帳號時，內容與按鈕相同。</p>`}
+function vReport(){const sk=[...OPSK,'R-A','R-B','R-C'];const top=[...people].sort((a,b)=>b.ot-a.ot).slice(0,15);const mx=Math.max(54,...top.map(p=>p.ot));
+  return `<div class="top"><h1>報表</h1></div><div class="grid2"><div class="pnl"><h2>技能矩陣：各班組會這項技能的人數</h2><p class="note">少於 2 人時標紅：這個人一請假就沒人能補，應安排訓練。</p><div class="scroll mt"><table><thead><tr><th>技能</th>${CREWS.map(c=>`<th class="n"><span class="crew k-${c}">${c}</span></th>`).join('')}</tr></thead><tbody>
+   ${sk.map(k=>`<tr><td>${SKN[k]}</td>${CREWS.map(c=>{const n=people.filter(p=>p.crew===c&&p.skills.has(k)).length;return `<td class="n" style="${n<2?'color:var(--red);font-weight:700':''}">${n}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></div>
+   <div class="pnl"><h2>本月加班時數（前 15 名）</h2><p class="note">紅色＝超過 46 小時的一般上限。</p><div class="bars mt">${top.map(p=>`<span>${esc(p.name)} <small class="note">${p.crew}</small></span><div><div class="bar ${p.ot>46?'hot':''}" style="width:${p.ot/mx*100}%"></div></div><span class="n" style="text-align:right">${p.ot}h</span>`).join('')}</div></div></div>`}
+function vSetup(){const cnt=i=>{const col=CREWS.map(c=>cyc[c][i]);return [col.filter(x=>x==='D').length,col.filter(x=>x==='N').length]};
+  return `<div class="top"><h1>設定</h1></div><div class="grid2"><div class="pnl"><h2>班制設計器</h2>
+   <div class="top mt"><label>日班 <input type="time" id="tD0" value="${SHT.D[0]}"></label><label>到 <input type="time" id="tD1" value="${SHT.D[1]}"></label></div>
+   <div class="top"><label>夜班 <input type="time" id="tN0" value="${SHT.N[0]}"></label><label>到 <input type="time" id="tN1" value="${SHT.N[1]}"></label></div>
+   <h3 class="mt">輪班週期（8 天）：點格子切換 日 → 夜 → 休</h3><div class="cyc mt"><span></span>${cyc.A.map((_,i)=>`<span class="note" style="text-align:center">第${i+1}天</span>`).join('')}
+   ${CREWS.map(c=>`<span class="crew k-${c}" style="display:flex;align-items:center;justify-content:center">${c} 組</span>${cyc[c].map((x,i)=>`<button class="${x}" data-act="cyc" data-c="${c}" data-i="${i}">${SHN[x]}</button>`).join('')}`).join('')}
+   <span class="note">檢查</span>${cyc.A.map((_,i)=>{const[d,n]=cnt(i);const ok=d===1&&n===1;return `<span class="note" style="text-align:center;${ok?'color:var(--green)':'color:var(--red);font-weight:700'}">${ok?'✓':`日${d} 夜${n}`}</span>`}).join('')}</div>
+   <div class="top mt"><label>生效日 <input type="date" id="eff" value="${effFrom}"></label><button data-act="resetcyc">重設為四班二輪</button></div>
+   <p class="note">每天必須剛好一組日班、一組夜班。修改後，多日預排會立即依新週期計算（正式版會以生效日區分新舊制度）。</p></div>
+   <div class="pnl"><h2>人員</h2><p class="note">來源：HR 資料庫（模擬），共 ${people.length} 人。技能在本系統維護。</p><div class="scroll mt" style="max-height:520px;overflow:auto"><table><thead><tr><th>編號</th><th>姓名</th><th>班組</th><th>職務</th><th>技能</th></tr></thead><tbody>
+   ${people.map(p=>`<tr><td>${p.id}</td><td>${esc(p.name)}</td><td><span class="crew k-${p.crew}">${p.crew}</span></td><td>${{op:'作業員',mech:'技師',lead:'領班'}[p.role]}</td><td class="note">${[...p.skills].map(k=>SKN[k]).join('、')}</td></tr>`).join('')}</tbody></table></div></div></div>`}
+
+const VIEWS={board:vBoard,plan:vPlan,overtime:vOT,approve:vApprove,line:vLine,report:vReport,setup:vSetup};
+const view=()=>{const h=location.hash.slice(1);return VIEWS[h]?h:'board'};
+function render(){const v=view();$('#main').innerHTML=VIEWS[v]();document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  const na=INV.filter(i=>i.status==='approval').length;const nl=INV.filter(i=>i.status==='pending').reduce((s,i)=>s+Object.values(i.resp).filter(r=>r==='wait').length,0)+na;
+  const ba=$('#bdA'),bl=$('#bdL');ba.hidden=!na;ba.textContent=na;bl.hidden=!nl;bl.textContent=nl;
+  const m=$('#msgs');if(m)m.scrollTop=m.scrollHeight}
+let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2600)}
+
+/* ---------- drag and drop (pointer events: mouse + touch) ---------- */
+let drag=null,justDragged=false;
+document.addEventListener('pointerdown',e=>{const c=e.target.closest('.card[data-pid]');if(!c||e.button>0)return;drag={pid:c.dataset.pid,x:e.clientX,y:e.clientY,el:c,g:null,over:null}});
+document.addEventListener('pointermove',e=>{if(!drag)return;
+  if(!drag.g){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+    drag.g=drag.el.cloneNode(true);drag.g.classList.add('ghost');document.body.appendChild(drag.g);document.body.classList.add('dragging');
+    const p=P[drag.pid];document.querySelectorAll('.slot[data-skill]').forEach(s=>s.classList.add(p.skills.has(s.dataset.skill)?'ok':'no'))}
+  e.preventDefault();drag.g.style.left=e.clientX-20+'px';drag.g.style.top=e.clientY-16+'px';
+  const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-drop]');if(t!==drag.over){drag.over?.classList.remove('over');t?.classList.add('over');drag.over=t}});
+function endDrag(){if(!drag)return;const d=drag;drag=null;if(!d.g)return;d.g.remove();document.body.classList.remove('dragging');
+  document.querySelectorAll('.ok,.no,.over').forEach(x=>x.classList.remove('ok','no','over'));justDragged=true;setTimeout(()=>justDragged=false,0);
+  if(d.over)drop(d.pid,d.over.dataset.drop)}
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',()=>{if(drag?.g){drag.over=null}endDrag()});
+function drop(pid,to){const sc=sched(cur.date,cur.sh);const p=P[pid];const from=slotOfP(sc,pid);
+  if(to==='slot:'+from)return;snap(sc);
+  if(to.startsWith('slot:')){const sid=to.slice(5);if(sc.down.has(sid)){sc.hist.pop();return toast('這台機台停機中')}
+    const other=sc.assign[sid];if(from){if(other)sc.assign[from]=other;else delete sc.assign[from]}
+    sc.assign[sid]=pid;delete sc.leave[pid];if(cur.sel===sid)cur.sel=null;
+    if(!p.skills.has(SL[sid].skill))toast(`⚠ ${p.name} 沒有「${SKN[SL[sid].skill]}」技能，已標紅`);
+    else toast(other&&from?`${p.name} 與 ${P[other].name} 互換位置`:`${p.name} → ${slotName(SL[sid])}`)}
+  else if(to.startsWith('leave:')){if(from)delete sc.assign[from];
+    if(sc.ot.has(pid)){sc.ot.delete(pid);p.ot-=12;toast(`已取消 ${p.name} 的加班`)}else{sc.leave[pid]=to.slice(6);toast(`${p.name}：${to.slice(6)}，${from?slotName(SL[from])+' 出現缺口':''}`)}}
+  else if(to==='pool'){if(from)delete sc.assign[from];delete sc.leave[pid]}
+  touch(sc);render()}
+
+/* ---------- actions ---------- */
+document.addEventListener('click',e=>{if(justDragged)return;const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;const sc=()=>sched(cur.date,cur.sh);
+  if(a==='day'){cur.date=addDays(cur.date,+b.dataset.n);cur.sel=null}
+  else if(a==='sh'){cur.sh=b.dataset.sh;cur.sel=null}
+  else if(a==='sel'){cur.sel=cur.sel===b.dataset.sid?null:b.dataset.sid}
+  else if(a==='down'){const s=sc();snap(s);const id=b.dataset.sid;
+    if(s.down.has(id)){s.down.delete(id);const pid=s.prev[id];delete s.prev[id];
+      if(pid&&!slotOfP(s,pid)&&!s.leave[pid]&&!s.assign[id]){s.assign[id]=pid;toast(`${slotName(SL[id])} 復機，${P[pid].name} 已排回原位置`)}else toast(`${slotName(SL[id])} 復機`)}
+    else{s.down.add(id);if(s.assign[id]){s.prev[id]=s.assign[id];toast(`${slotName(SL[id])} 停機，${P[s.assign[id]].name} 移到待分配`)}delete s.assign[id];if(cur.sel===id)cur.sel=null}touch(s)}
+  else if(a==='fillpool'){const s=sc();snap(s);const p=P[b.dataset.pid];s.assign[cur.sel]=p.id;toast(`${p.name} → ${slotName(SL[cur.sel])}`);cur.sel=null;touch(s)}
+  else if(a==='auto'){const g=auto(sc());cur.sel=null;toast(g?`自動排班完成，還缺 ${g} 個位置：請找人加班或由領班頂替`:'自動排班完成，全部位置已排滿')}
+  else if(a==='undo')undo(sc());
+  else if(a==='leadsub'){const s=sc();snap(s);const ld=leaderOf(s.crew);delete s.assign.LEAD;s.assign[b.dataset.sid]=ld.id;cur.sel=null;touch(s);toast(`領班 ${ld.name} 頂替 ${slotName(SL[b.dataset.sid])}`)}
+  else if(a==='tplsave'){const s=sc();const t={id:'t'+Date.now(),name:`${s.crew} 組配置・${fmtD(s.date)}${SHN[s.sh]}存`,crew:s.crew,map:{...s.assign},down:[...s.down]};TPL.push(t);toast(`已存成模板「${t.name}」，${s.crew} 組其他日子都能套用`)}
+  else if(a==='roster'){showRoster(sc(),'MGR');return}
+  else if(a==='zoom'){const d=$('#dlg');d.innerHTML=`<img src="${b.src}" alt="班表圖片" style="width:100%;max-height:84vh;object-fit:contain"><div class="top mt"><span class="sp"></span><button class="pri" data-act="close">關閉</button></div>`;d.showModal();return}
+  else if(a==='close'){$('#dlg').close();return}
+  else if(a==='copy'){const s=sc();const n=id=>s.assign[id]?P[s.assign[id]].name:(s.down.has(id)?'停機':'—');
+    const txt=`${fmtD(s.date)} ${SHN[s.sh]} ${s.crew}組\nWorkline\tMaker\tPacker\tCase Packer\n`+[1,2,3,4,5].map(i=>`${pad(i)}\t${n(`L${i}-M`)}\t${n(`L${i}-P`)}\t${i===1?n('CASE'):''}`).join('\n')+`\nLeader\t${n('LEAD')}\nMechanic\tA ${n('R-A')} / B ${n('R-B')} / C ${n('R-C')}`;
+    navigator.clipboard?.writeText(txt).then(()=>toast('已複製'),()=>toast('瀏覽器不允許複製'));return}
+  else if(a==='publish'){const s=sc();const g=gaps(s);s.status='published';const ids=new Set([...Object.values(s.assign)]);ids.forEach(id=>msg(id,{kind:'roster',k:key(s.date,s.sh),url:rosterURL(s,id)}));msg('MGR',{kind:'roster',k:key(s.date,s.sh),url:rosterURL(s,'MGR')});toast(`已發布，LINE 通知 ${ids.size} 位同仁與經理${g?`（注意：仍缺 ${g} 人）`:''}`)}
+  else if(a==='sendot'){const ids=[...document.querySelectorAll('.cb:checked')].map(x=>x.value);if(!ids.length)return toast('請至少勾選一位');cur.mins=+$('#mins').value;sendInv(sc(),cur.sel,ids,cur.mins);cur.sel=null}
+  else if(a==='resp'){respond(b.dataset.inv,cur.who,b.dataset.yes==='1')}
+  else if(a==='decide'){decide(b.dataset.inv,b.dataset.ok==='1')}
+  else if(a==='cancel'){const i=INV.find(x=>x.id===b.dataset.inv);i.status='cancelled';i.cands.forEach(c=>{if(i.resp[c]==='wait')msg(c,{kind:'text',text:`${invTitle(i)} 的加班邀請已取消。`})})}
+  else if(a==='goto'){cur.date=b.dataset.date;cur.sh=b.dataset.sh;cur.sel=null;location.hash='#board';return}
+  else if(a==='bulk'){let g=0;for(let d=0;d<14;d++)for(const sh of['D','N']){const s=sched(addDays(today,d),sh);if(s.crew&&s.status==='draft')g+=auto(s)}toast(g?`14 天草稿已排好，共 ${g} 個缺口待處理`:'14 天草稿已全部排滿')}
+  else if(a==='cyc'){const v=cyc[b.dataset.c][b.dataset.i];cyc[b.dataset.c][b.dataset.i]={D:'N',N:'R',R:'D'}[v];Object.keys(S).forEach(k=>{if(S[k].status==='draft'&&!S[k].hist.length)delete S[k]})}
+  else if(a==='resetcyc'){cyc=Object.fromEntries(CREWS.map(c=>[c,[...DEF_CYC[c]]]))}
+  render()});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='dt'&&t.value){cur.date=t.value;cur.sel=null;render()}
+  else if(t.id==='who'){cur.who=t.value;render()}
+  else if(t.id==='mins'){cur.mins=+t.value}
+  else if(t.id==='eff'){effFrom=t.value}
+  else if(/^t[DN][01]$/.test(t.id)){SHT[t.id[1]][+t.id[2]]=t.value}
+  else if(t.id==='tpl'&&t.value==='__save'){const s=sched(cur.date,cur.sh);const tp={id:'t'+Date.now(),name:`${s.crew} 組配置・${fmtD(s.date)}${SHN[s.sh]}存`,crew:s.crew,map:{...s.assign},down:[...s.down]};TPL.push(tp);toast(`已存成模板「${tp.name}」，${s.crew} 組其他日子都能套用`);render()}
+  else if(t.id==='tpl'&&t.value){const s=sched(cur.date,cur.sh);const tp=TPL.find(x=>x.id===t.value);snap(s);
+    if(tp.map){s.down=new Set(tp.down);applyMap(s,tp.map)}else{s.down=new Set();applyMap(s,homeMap(s.crew))}touch(s);
+    toast(`已套用「${tp.name}」${gaps(s)?`，有 ${gaps(s)} 個衝突（請假或缺人）`:''}`);render()}});
+window.addEventListener('hashchange',render);
+setInterval(()=>{let ch=false;INV.forEach(i=>{if(i.status==='pending'&&Date.now()>i.exp){i.status='expired';i.cands.forEach(c=>{if(i.resp[c]==='wait')i.resp[c]='timeout'});ch=true}});
+  if(ch&&!drag)render();else document.querySelectorAll('[data-exp]').forEach(e=>e.textContent=left(+e.dataset.exp))},1000);
+render();
+}
+</script>
+</body>
+</html>

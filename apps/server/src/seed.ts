@@ -25,3 +25,14 @@ export function seedDemoSkills(db: Db): void {
       for (const s of p.skills) db.prepare('INSERT OR IGNORE INTO employee_skill(emp_id,skill_code) VALUES (?,?)').run(p.empNo, s);
   });
 }
+
+/** Demo only: the standard seating plan of each crew (who normally works which machine), stored as that crew's default template. */
+export function seedDemoTemplates(db: Db): void {
+  tx(db, () => {
+    for (const crew of ['A', 'B', 'C', 'D']) {
+      const assign: Record<string, string> = {};
+      for (const p of demoRoster()) if (p.crew === crew) assign[p.homePosition] = p.empNo;
+      db.prepare('INSERT OR IGNORE INTO template(id,name,crew,is_default,body) VALUES (?,?,?,1,?)').run(`std-${crew}`, '標準配置', crew, JSON.stringify({ assign, down: [] }));
+    }
+  });
+}
