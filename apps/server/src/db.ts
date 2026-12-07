@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS position_down(
 CREATE TABLE IF NOT EXISTS schedule_ot(
   date TEXT NOT NULL, shift TEXT NOT NULL, emp_id TEXT NOT NULL REFERENCES employee(id), PRIMARY KEY(date, shift, emp_id));
 CREATE TABLE IF NOT EXISTS change_log(
-  id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, date TEXT NOT NULL, shift TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL);
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, date TEXT NOT NULL, shift TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL,
+  before TEXT /* board JSON before this change, used by undo */, undone INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS shift_system(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, effective_from TEXT NOT NULL, anchor TEXT NOT NULL, body TEXT NOT NULL);
 `;
@@ -47,6 +48,7 @@ export function openDb(path = ':memory:'): Db {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
+  for (const col of ['before TEXT', 'undone INTEGER NOT NULL DEFAULT 0']) { try { db.exec(`ALTER TABLE change_log ADD COLUMN ${col}`); } catch { /* column exists */ } }
   return db;
 }
 

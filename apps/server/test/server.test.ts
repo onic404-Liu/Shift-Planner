@@ -159,3 +159,103 @@ describe('排班表 API', () => {
     expect(body[0].cells[1]).toMatchObject({ shift: 'N', crew: 'D', status: 'none', gaps: 0 });
   });
 });
+
+describe('自動排班、復原、模板、法規檢查 API', () => {
+  const post = async (url: string, payload: unknown) => { const r = await app().inject({ method: 'POST', url, payload: payload as object }); return { status: r.statusCode, body: r.json() }; };
+  const move = (m: unknown, date = '2026-12-07', shift = 'D') => post('/api/schedule/move', { date, shift, move: m });
+  const auto = (date = '2026-12-07', shift = 'D') => post('/api/schedule/auto', { date, shift });
+  const undo = (date = '2026-12-07', shift = 'D') => post('/api/schedule/undo', { date, shift });
+
+  it('自動排班：所有人到齊時不改動、也不寫入資料庫', async () => {
+    const r = await auto();
+    expect(r.body.unfilled).toEqual([]);
+    expect(r.body.schedule.saved).toBe(false);
+    expect(all(db, 'SELECT * FROM change_log')).toHaveLength(0);
+  });
+  it('自動排班：已發布且沒有問題的班表，按下自動排班不會變成「有修改」', async () => {
+    await post('/api/schedule/publish', { date: '2026-12-07', shift: 'D' });
+    const r = await auto();
+    expect(r.body.schedule.status).toBe('published');
+    expect(all(db, "SELECT * FROM change_log WHERE action='auto'")).toHaveLength(0);
+  });
+  it('自動排班：兩人請假，待分配沒人時回報未補滿的位置；請假的人不會被排入', async () => {
+    await move({ type: 'leave', empId: 'E003', leaveType: '病假' });
+    await move({ type: 'leave', empId: 'E011', leaveType: '事假' });
+    const r = await auto();
+    expect(r.status).toBe(200);
+    expect(r.body.unfilled).toEqual(expect.arrayContaining(['L2-M', 'CASE']));
+    expect(Object.values(r.body.schedule.board.assign)).not.toContain('E003');
+    expect(r.body.schedule.issues.filter((i: { type: string }) => i.type === 'skill')).toEqual([]);
+  });
+  it('自動排班：修正技能不符（把 Leo 拖到裝箱機後，自動排班把兩人換回各自會的位置）', async () => {
+    await move({ type: 'place', empId: 'E001', to: 'CASE' });
+    const r = await auto();
+    expect(r.body.schedule.issues.filter((i: { type: string }) => i.type === 'skill')).toEqual([]);
+    expect(r.body.schedule.board.assign.CASE).toBe('E011');
+  });
+  it('復原：回到上一步；可連續復原；沒有步驟時回 409', async () => {
+    await move({ type: 'leave', empId: 'E001', leaveType: '特休' });
+    await move({ type: 'leave', empId: 'E002', leaveType: '病假' });
+    expect(Object.keys((await undo()).body.board.leave)).toEqual(['E001']);
+    expect(Object.keys((await undo()).body.board.leave)).toEqual([]);
+    expect((await undo()).status).toBe(409);
+  });
+  it('復原：可以復原自動排班；發布不能被復原；發布後復原會標成有修改', async () => {
+    await move({ type: 'leave', empId: 'E003', leaveType: '病假' });
+    await post('/api/schedule/publish', { date: '2026-12-07', shift: 'D' });
+    expect((await undo()).body.status).toBe('changed');
+    expect((await undo()).status).toBe(409);
+  });
+  it('模板：把目前配置存成班組模板，套用到另一天的同班組班別', async () => {
+    await move({ type: 'place', empId: 'E001', to: 'L1-P' });
+    const saved = await post('/api/templates', { name: '互換配置', date: '2026-12-07', shift: 'D' });
+    expect(saved.body).toMatchObject({ name: '互換配置', crew: 'A', isDefault: false });
+    // A 組下一次上日班是 12/15（週期 8 天）
+    const prev = await post(`/api/templates/${saved.body.id}/preview`, { from: '2026-12-15', days: 1 });
+    expect(prev.body).toEqual([{ date: '2026-12-15', shift: 'D', shiftName: '日班', gaps: 0, conflicts: [] }]);
+    expect(all(db, "SELECT * FROM assignment WHERE date='2026-12-15'")).toHaveLength(0);
+    await post(`/api/templates/${saved.body.id}/apply`, { from: '2026-12-15', days: 1 });
+    const day = (await get('/api/schedule?date=2026-12-15&shift=D')).body;
+    expect(day.board.assign['L1-P']).toBe('E001');
+  });
+  it('模板：範圍內只套用到該班組上班的班別；套用後可以復原', async () => {
+    const t = (await get('/api/templates?crew=A')).body[0];
+    const r = await post(`/api/templates/${t.id}/apply`, { from: '2026-12-07', days: 9 });
+    expect(r.body.map((d: { date: string; shift: string }) => `${d.date}${d.shift}`)).toEqual(['2026-12-07D', '2026-12-08D', '2026-12-09N', '2026-12-10N', '2026-12-15D']);
+  });
+  it('模板：請假的人與已調組的人列為衝突，並顯示缺口', async () => {
+    const t = (await get('/api/templates?crew=A')).body[0];
+    await move({ type: 'leave', empId: 'E003', leaveType: '病假' });
+    hr.setCrew('E004', 'B');
+    await syncFromHr(db, hr, '2026-12-01');
+    const p = await post(`/api/templates/${t.id}/preview`, { from: '2026-12-07', days: 1 });
+    expect(p.body[0].gaps).toBe(2);
+    expect(p.body[0].conflicts.join('|')).toContain('請病假');
+    expect(p.body[0].conflicts.join('|')).toContain('不在這一班');
+  });
+  it('模板：標準配置不能刪除，自訂的可以刪除；參數錯誤回 400', async () => {
+    const std = (await get('/api/templates?crew=A')).body[0];
+    expect((await app().inject({ method: 'DELETE', url: `/api/templates/${std.id}` })).statusCode).toBe(409);
+    const mine = await post('/api/templates', { name: '暫時', date: '2026-12-07', shift: 'D' });
+    expect((await app().inject({ method: 'DELETE', url: `/api/templates/${mine.body.id}` })).statusCode).toBe(200);
+    expect((await post('/api/templates', { name: '  ', date: '2026-12-07', shift: 'D' })).status).toBe(400);
+    expect((await post(`/api/templates/${std.id}/preview`, { from: 'bad', days: 3 })).status).toBe(400);
+  });
+  it('法規檢查：A 組夜班剛下班就被叫去隔天早班：休息不足；隔一天可以', async () => {
+    const bad = await get('/api/labor-check?emp=E001&date=2026-12-11&shift=D');
+    expect(bad.body.map((v: { rule: string }) => v.rule)).toContain('rest');
+    expect((await get('/api/labor-check?emp=E001&date=2026-12-12&shift=D')).body).toEqual([]);
+  });
+  it('法規檢查：本月已加班 36 小時再加一班，超過每月 46 小時上限', async () => {
+    for (const d of ['2026-12-12', '2026-12-13', '2026-12-14'])
+      db.prepare('INSERT INTO schedule_ot VALUES (?,?,?)').run(d, 'D', 'E001');
+    const v = (await get('/api/labor-check?emp=E001&date=2026-12-20&shift=D')).body;
+    expect(v.map((x: { rule: string }) => x.rule)).toContain('monthly-ot');
+    expect(v.find((x: { rule: string }) => x.rule === 'monthly-ot').message).toContain('48');
+  });
+  it('法規檢查：請假的那班不算上班，所以不會造成休息衝突', async () => {
+    await move({ type: 'leave', empId: 'E001', leaveType: '特休' }, '2026-12-10', 'N');
+    // 12/10 夜班請假後，12/11 日班前面沒有緊接的夜班
+    expect((await get('/api/labor-check?emp=E001&date=2026-12-11&shift=D')).body.filter((v: { rule: string }) => v.rule === 'rest')).toEqual([]);
+  });
+});

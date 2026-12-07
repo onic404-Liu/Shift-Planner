@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMove, boardIssues, emptyBoard, MoveError, positionOf, type BoardState, type MoveContext } from '../src';
+import { applyMove, boardIssues, emptyBoard, sameBoard, MoveError, positionOf, type BoardState, type MoveContext } from '../src';
 
 const positions = [
   { id: 'L1-M', label: '01 線捲菸機', skill: 'M-A' }, { id: 'L1-P', label: '01 線包裝機', skill: 'P-B' },
@@ -73,4 +73,19 @@ describe('boardIssues', () => {
     expect(issues(b).map((i) => i.type)).toEqual(['leader-sub']);
   });
   it('空看板：每個位置都缺人', () => expect(issues(emptyBoard())).toHaveLength(4));
+});
+
+describe('sameBoard', () => {
+  it('內容相同但欄位順序不同：視為相同', () => {
+    const a: BoardState = { assign: { x: '1', y: '2' }, leave: { a: '病假', b: '特休' }, down: {}, ot: ['p', 'q'] };
+    const b: BoardState = { assign: { y: '2', x: '1' }, leave: { b: '特休', a: '病假' }, down: {}, ot: ['q', 'p'] };
+    expect(sameBoard(a, b)).toBe(true);
+  });
+  it('任何一處不同：視為不同', () => {
+    const a: BoardState = { assign: { x: '1' }, leave: {}, down: {}, ot: [] };
+    expect(sameBoard(a, { ...a, assign: { x: '2' } })).toBe(false);
+    expect(sameBoard(a, { ...a, leave: { z: '病假' } })).toBe(false);
+    expect(sameBoard(a, { ...a, down: { x: null } })).toBe(false);
+    expect(sameBoard(a, { ...a, ot: ['z'] })).toBe(false);
+  });
 });

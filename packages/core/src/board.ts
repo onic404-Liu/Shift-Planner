@@ -22,6 +22,12 @@ export interface MoveContext { positions: readonly string[]; eligible: ReadonlyS
 
 export class MoveError extends Error {}
 
+const sortedEntries = (o: Record<string, unknown>) => Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+/** Same people in the same places, ignoring the order keys happen to be stored in. */
+export const sameBoard = (a: BoardState, b: BoardState): boolean =>
+  JSON.stringify([sortedEntries(a.assign), sortedEntries(a.leave), sortedEntries(a.down), [...a.ot].sort()]) ===
+  JSON.stringify([sortedEntries(b.assign), sortedEntries(b.leave), sortedEntries(b.down), [...b.ot].sort()]);
+
 export const emptyBoard = (): BoardState => ({ assign: {}, leave: {}, down: {}, ot: [] });
 export const positionOf = (b: BoardState, empId: string): string | undefined => Object.keys(b.assign).find((p) => b.assign[p] === empId);
 

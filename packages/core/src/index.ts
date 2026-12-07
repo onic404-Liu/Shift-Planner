@@ -6,3 +6,6 @@ export * from './api';
 export * from './plant';
 export * from './demoRoster';
 export * from './schedule';
+export * from './labor';
+export * from './autoSchedule';
+export * from './template';
