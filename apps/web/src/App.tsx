@@ -1,8 +1,8 @@
 import type { Move, ScheduleView, ShiftSlot } from '@shift/core';
 import { useCallback, useEffect, useState } from 'react';
-import { api } from './api';
+import { api, isDemo } from './api';
 import { Board } from './Board';
-import { CREW_COLOR, todayLocal } from './labels';
+import { CREW_COLOR, DEMO_DATE, todayLocal } from './labels';
 import { Plan } from './Plan';
 
 const addDays = (d: string, n: number) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -10,7 +10,7 @@ const STATUS = { draft: ['草稿', 'draft'], published: ['已發布', 'published
 
 export function App() {
   const [view, setView] = useState<'board' | 'plan'>('board');
-  const [date, setDate] = useState(todayLocal());
+  const [date, setDate] = useState(isDemo ? DEMO_DATE : todayLocal());
   const [shift, setShift] = useState('D');
   const [shifts, setShifts] = useState<ShiftSlot[]>([]);
   const [s, setS] = useState<ScheduleView | null>(null);
@@ -37,7 +37,7 @@ export function App() {
         <div className="brand">輪班排班系統</div>
         <a className={view === 'board' ? 'on' : ''} href="#board" onClick={() => setView('board')}>排班看板</a>
         <a className={view === 'plan' ? 'on' : ''} href="#plan" onClick={() => setView('plan')}>多日預排</a>
-        <div className="me">王經理（經理）<br />員工與 HR 為模擬資料</div>
+        <div className="me">王經理（經理）<br />{isDemo ? '展示版：資料只存在這個頁面，重新整理會恢復' : '員工與 HR 為模擬資料'}</div>
       </nav>
       <main>
         <div className="top">

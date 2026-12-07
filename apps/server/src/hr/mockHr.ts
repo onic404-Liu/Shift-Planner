@@ -1,5 +1,5 @@
 import { DatabaseSync } from '../sqlite';
-import { demoRoster } from './demoRoster';
+import { demoRoster } from '@shift/core';
 import type { HrEmployee, HrProvider } from './provider';
 
 export const MOCK_SOURCE = 'HR 資料庫（模擬）';

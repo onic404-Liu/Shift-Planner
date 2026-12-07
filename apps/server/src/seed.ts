@@ -1,7 +1,5 @@
-import { fourCrewTwoRotation } from '@shift/core';
+import { POSITIONS, SKILLS, demoRoster, fourCrewTwoRotation, skillFor } from '@shift/core';
 import { tx, type Db, one } from './db';
-import { POSITIONS, SKILLS, skillFor } from './domain';
-import { demoRoster } from './hr/demoRoster';
 
 /** Plant master data: skills, machines/positions and the default shift system. Idempotent. */
 export function seedMaster(db: Db): void {

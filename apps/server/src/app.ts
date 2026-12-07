@@ -1,7 +1,6 @@
 import Fastify from 'fastify';
-import { isDateStr, range, validateSystem, type Move } from '@shift/core';
+import { LEAVE_TYPES, isDateStr, range, validateSystem, type Move } from '@shift/core';
 import { all, type Db } from './db';
-import { LEAVE_TYPES } from './domain';
 import type { HrProvider } from './hr/provider';
 import { syncFromHr } from './hr/sync';
 import { MoveError, NotFound, getSchedule, moveOnSchedule, publishSchedule, scheduleCalendar } from './scheduleService';

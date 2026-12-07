@@ -1,7 +1,6 @@
-import { type BoardState, type CalendarDay, type DateStr, type Issue, type Move, type MoveContext, type ScheduleStatus, type ScheduleView, type PositionView, type MemberView,
-  MoveError, applyMove, boardIssues, dayPlan, emptyBoard, membersOn, range } from '@shift/core';
+import { type BoardState, type CalendarDay, type DateStr, type Move, type MoveContext, type ScheduleStatus, type ScheduleView, type PositionView, type MemberView,
+  LEAVE_TYPES, MoveError, applyMove, computeIssues, dayPlan, emptyBoard, membersOn, range } from '@shift/core';
 import { all, one, tx, type Db } from './db';
-import { LEAVE_TYPES } from './domain';
 import { listEmployees, loadMemberships, loadSystems } from './queries';
 
 export class NotFound extends Error {}
@@ -51,12 +50,6 @@ function membersFor(db: Db, date: DateStr, crew: string, ot: readonly string[]):
   return listEmployees(db, date)
     .filter((e) => e.active && e.role !== 'manager' && (inCrew.has(e.id) || ot.includes(e.id)))
     .map((e) => ({ id: e.id, name: e.name, title: e.title, role: e.role as MemberView['role'], skills: e.skills, isOt: !inCrew.has(e.id) }));
-}
-
-export function computeIssues(positions: PositionView[], members: MemberView[], board: BoardState): Issue[] {
-  const byId = new Map(members.map((m) => [m.id, m]));
-  const leader = members.find((m) => m.role === 'leader' && !m.isOt)?.id;
-  return boardIssues(positions, board, (id) => byId.get(id)?.skills ?? [], (id) => byId.get(id)?.name ?? id, leader);
 }
 
 /** Read-only: returns the saved schedule, or the default arrangement for a day nobody has edited yet. */

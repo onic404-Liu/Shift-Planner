@@ -1,7 +1,13 @@
-import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
+import { DndContext, DragOverlay, PointerSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
 import { positionOf, type MemberView, type Move, type PositionView, type ScheduleView } from '@shift/core';
 import { useMemo, useState } from 'react';
 import { ROLE_LABEL, shortSkill } from './labels';
+
+/** The drop target is the cell under the pointer, not the cell the (wider) dragged card overlaps most. */
+const underPointer: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  return hits.length ? hits : rectIntersection(args);
+};
 
 interface Props { s: ScheduleView; onMove: (m: Move) => void; selected: string | null; onSelect: (id: string | null) => void }
 
@@ -65,7 +71,7 @@ export function Board({ s, onMove, selected, onSelect }: Props) {
   const sel = selected ? s.positions.find((p) => p.id === selected) : undefined;
 
   return (
-    <DndContext sensors={sensors} onDragStart={(e: DragStartEvent) => setDragId(String(e.active.id))} onDragEnd={end} onDragCancel={() => setDragId(null)}>
+    <DndContext sensors={sensors} collisionDetection={underPointer} onDragStart={(e: DragStartEvent) => setDragId(String(e.active.id))} onDragEnd={end} onDragCancel={() => setDragId(null)}>
       <div className="wrap">
         <div className="col">
           <div className="pnl">

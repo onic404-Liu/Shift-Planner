@@ -1,4 +1,4 @@
-import { OP_SKILLS, POSITIONS } from '../domain';
+import { OP_SKILLS, POSITIONS } from './plant';
 
 const NAMES: Record<string, string> = {
   A: 'Leo John Amy Mary Tom Ken Sam Bob Ivy Ray Steven Joe Chen Lin Wu',
